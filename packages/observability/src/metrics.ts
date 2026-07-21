@@ -1,0 +1,23 @@
+import { metrics } from "@opentelemetry/api";
+
+const meter = metrics.getMeter("provenance");
+
+export const citationVerificationCounter = meter.createCounter("citation_verification_total", {
+  description: "Count of citation checks, labeled by result (verified/unverified)",
+});
+
+export const searchRefinementCounter = meter.createCounter("search_refinement_total", {
+  description: "Count of times the agent decided initial search results were insufficient",
+});
+
+export const sourceResultCountHistogram = meter.createHistogram("source_result_count", {
+  description: "Number of results returned per patent source query",
+});
+
+export const llmFallbackCounter = meter.createCounter("llm_fallback_trigger_total", {
+  description: "Count of times a fallback LLM provider was used after the primary failed",
+});
+
+export const sourceLatencyHistogram = meter.createHistogram("source_api_latency_seconds", {
+  description: "Latency of external patent source API calls",
+});
