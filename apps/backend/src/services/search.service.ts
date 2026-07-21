@@ -1,5 +1,6 @@
 import { withSpan } from "@provenance/observability";
-import { createSession } from "../repositories/session.repository.js";
+import { createSession, savePriorArtResults } from "../repositories/session.repository.js";
+import { internalServerError } from "../utils/api-error.js";
 
 import type { SearchRequest, SearchResponse } from "@provenance/shared";
 
@@ -7,15 +8,19 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
   return withSpan("search.perform", async (setAttributes) => {
     setAttributes({ "search.invention_length": input.invention.length });
 
-    const sessionId = crypto.randomUUID();
-    await createSession(sessionId);
+    const session = await createSession(input.invention, input.field);
+    if (!session) {
+      throw internalServerError("Failed to create session for search");
+    }
 
     const response: SearchResponse = {
-      sessionId,
+      sessionId: session.id,
       noveltyAssessment: "placeholder — pipeline not wired yet",
       priorArt: [],
       confidence: "low",
     };
+
+    await savePriorArtResults(session.id, response.priorArt);
 
     return response;
   });

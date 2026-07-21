@@ -1,8 +1,36 @@
-// Filled in properly once we build the DB step (Postgres + Drizzle).
-// For now, this keeps the service layer decoupled from storage details
-// so we can swap the implementation later without touching services/controllers.
+import { eq } from "drizzle-orm";
+import { db } from "../db/client.js";
+import { messages, priorArtResults, sessions } from "../db/schema.js";
 
-export async function createSession(sessionId: string) {
-  console.log(`[session.repository] would create session ${sessionId}`);
-  return { sessionId };
+import type { PriorArtItem } from "@provenance/shared";
+
+export async function createSession(invention: string, field?: string) {
+  const [session] = await db.insert(sessions).values({ invention, field }).returning();
+  return session;
+}
+
+export async function savePriorArtResults(sessionId: string, items: PriorArtItem[]) {
+  if (items.length === 0) {
+    return;
+  }
+
+  await db.insert(priorArtResults).values(
+    items.map((item) => ({
+      sessionId,
+      patentId: item.patentId,
+      title: item.title,
+      source: item.source,
+      similarity: item.similarity,
+      citationVerified: item.citationVerified,
+    })),
+  );
+}
+
+export async function findSessionById(sessionId: string) {
+  const [session] = await db.select().from(sessions).where(eq(sessions.id, sessionId));
+  return session;
+}
+
+export async function addMessage(sessionId: string, role: "user" | "assistant", content: string) {
+  await db.insert(messages).values({ sessionId, role, content });
 }
