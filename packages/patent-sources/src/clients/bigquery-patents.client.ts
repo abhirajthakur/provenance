@@ -1,7 +1,7 @@
 import { BigQuery } from "@google-cloud/bigquery";
-import { withSpan } from "@provenance/observability";
+import { cacheHitCounter, withSpan } from "@provenance/observability";
 
-import type { NormalizedPatent, PatentSourceClient } from "../types.js";
+import type { NormalizedPatent, PatentSourceClient, QueryCache } from "../types.js";
 
 export type BigQueryPatentsConfig = {
   projectId: string;
@@ -9,11 +9,13 @@ export type BigQueryPatentsConfig = {
 };
 
 function decodeCredentials(base64: string) {
-  const json = Buffer.from(base64, "base64").toString("utf-8");
-  return JSON.parse(json);
+  return JSON.parse(Buffer.from(base64, "base64").toString("utf-8"));
 }
 
-export function createBigQueryPatentsClient(config: BigQueryPatentsConfig): PatentSourceClient {
+export function createBigQueryPatentsClient(
+  config: BigQueryPatentsConfig,
+  cache: QueryCache,
+): PatentSourceClient {
   const bigquery = new BigQuery({
     projectId: config.projectId,
     credentials: decodeCredentials(config.credentialsBase64),
@@ -23,13 +25,20 @@ export function createBigQueryPatentsClient(config: BigQueryPatentsConfig): Pate
     name: "google_patents",
     async search(query: string, limit = 10): Promise<NormalizedPatent[]> {
       return withSpan("patent_sources.bigquery_patents_search", async (setAttributes) => {
-        setAttributes({ "search.query": query, "search.limit": limit });
+        const normalizedQuery = query.trim().toLowerCase();
+        setAttributes({ "search.query": normalizedQuery, "search.limit": limit });
 
-        const keywords = query
-          .toLowerCase()
-          .split(/\s+/)
-          .filter((w) => w.length > 2);
+        const cached = await cache.get("google_patents", normalizedQuery);
+        if (cached) {
+          setAttributes({ "search.cache_hit": true, "search.result_count": cached.length });
+          cacheHitCounter.add(1, { source: "google_patents", hit: "true" });
+          return cached;
+        }
 
+        cacheHitCounter.add(1, { source: "google_patents", hit: "false" });
+        setAttributes({ "search.cache_hit": false });
+
+        const keywords = normalizedQuery.split(/\s+/).filter((w) => w.length > 2);
         const conditions = keywords
           .map(
             (_, i) =>
@@ -51,11 +60,15 @@ export function createBigQueryPatentsClient(config: BigQueryPatentsConfig): Pate
             country_code
           FROM \`patents-public-data.patents.publications\`
           WHERE title_localized[SAFE_OFFSET(0)].text IS NOT NULL
+            AND publication_date > 20050101
             AND (${conditions})
           LIMIT @limit
         `;
 
-        const [rows] = await bigquery.query({ query: sql, params });
+        const [rows] = await bigquery.query({
+          query: sql,
+          params,
+        });
 
         const results: NormalizedPatent[] = rows.map((row: any) => ({
           patentId: row.publication_number,
@@ -67,6 +80,8 @@ export function createBigQueryPatentsClient(config: BigQueryPatentsConfig): Pate
         }));
 
         setAttributes({ "search.result_count": results.length });
+        await cache.set("google_patents", normalizedQuery, results);
+
         return results;
       });
     },

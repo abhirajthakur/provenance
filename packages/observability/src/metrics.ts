@@ -21,3 +21,7 @@ export const llmFallbackCounter = meter.createCounter("llm_fallback_trigger_tota
 export const sourceLatencyHistogram = meter.createHistogram("source_api_latency_seconds", {
   description: "Latency of external patent source API calls",
 });
+
+export const cacheHitCounter = meter.createCounter("patent_source_cache_hit_total", {
+  description: "Cache hits vs misses per patent source query",
+});

@@ -33,7 +33,7 @@ export const priorArtResults = pgTable("prior_art_results", {
 
 export const queryCache = pgTable("query_cache", {
   id: uuid("id").primaryKey().defaultRandom(),
-  source: text("source", { enum: ["pqai", "espacenet", "lens"] }).notNull(),
+  source: text("source", { enum: ["google_patents", "espacenet", "patentsview"] }).notNull(),
   queryText: text("query_text").notNull(),
   responseData: jsonb("response_data").notNull(),
   fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
