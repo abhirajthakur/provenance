@@ -24,7 +24,7 @@ export const priorArtResults = pgTable("prior_art_results", {
     .references(() => sessions.id),
   patentId: text("patent_id").notNull(),
   title: text("title").notNull(),
-  source: text("source", { enum: ["pqai", "espacenet", "lens"] }).notNull(),
+  source: text("source", { enum: ["google_patents", "espacenet", "patentsview"] }).notNull(),
   similarity: text("similarity").notNull(),
   citationVerified: boolean("citation_verified").notNull(),
   rawSourceData: jsonb("raw_source_data"), // cache of the full API response, for the "don't re-hit rate-limited APIs" reason we discussed
