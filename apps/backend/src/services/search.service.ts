@@ -1,7 +1,7 @@
 import { planSearchQueries } from "@provenance/ai";
 import { withSpan } from "@provenance/observability";
 import env from "../config/env.js";
-import { bigqueryPatentsClient } from "../config/patent-sources.js";
+import { patentSourceClients } from "../config/patent-sources.js";
 import { createSession, savePriorArtResults } from "../repositories/session.repository.js";
 import { internalServerError } from "../utils/api-error.js";
 
@@ -25,8 +25,9 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
     setAttributes({ "search.planned_queries": plan.queries.join(" | ") });
 
     const resultsPerQuery = await Promise.all(
-      plan.queries.map((q) => bigqueryPatentsClient.search(q, 5)),
+      plan.queries.flatMap((q) => patentSourceClients.map((client) => client.search(q, 5))),
     );
+
     const seen = new Set<string>();
     const priorArt: PriorArtItem[] = [];
 
