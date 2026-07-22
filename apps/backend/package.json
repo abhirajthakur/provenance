@@ -12,6 +12,7 @@
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@provenance/ai": "workspace:*",
     "@provenance/observability": "workspace:*",
     "@provenance/patent-sources": "workspace:*",
     "@provenance/shared": "workspace:*",

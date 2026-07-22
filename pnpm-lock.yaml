@@ -20,6 +20,9 @@ importers:
 
   apps/backend:
     dependencies:
+      '@provenance/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@provenance/observability':
         specifier: workspace:*
         version: link:../../packages/observability
