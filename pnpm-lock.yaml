@@ -32,6 +32,9 @@ importers:
       '@provenance/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@provenance/verification':
+        specifier: workspace:*
+        version: link:../../packages/verification
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -215,6 +218,16 @@ importers:
   packages/typescript-config: {}
 
   packages/verification:
+    dependencies:
+      '@provenance/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@provenance/observability':
+        specifier: workspace:*
+        version: link:../observability
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@provenance/eslint-config':
         specifier: workspace:*

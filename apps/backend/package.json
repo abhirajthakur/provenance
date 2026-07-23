@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@provenance/ai": "workspace:*",
+    "@provenance/verification": "workspace:*",
     "@provenance/observability": "workspace:*",
     "@provenance/patent-sources": "workspace:*",
     "@provenance/shared": "workspace:*",
