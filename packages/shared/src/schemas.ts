@@ -23,6 +23,8 @@ export const searchResponseSchema = z.object({
   noveltyAssessment: z.string(),
   priorArt: z.array(priorArtItemSchema),
   confidence: z.enum(["low", "medium", "high"]),
+  degraded: z.boolean().optional(), // true if one or more sources failed
+  unavailableSources: z.array(z.string()).optional(),
 });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
 

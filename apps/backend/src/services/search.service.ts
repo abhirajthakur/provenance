@@ -6,6 +6,7 @@ import { patentSourceClients } from "../config/patent-sources.js";
 import { createSession, savePriorArtResults } from "../repositories/session.repository.js";
 import { internalServerError } from "../utils/api-error.js";
 
+import type { NormalizedPatent } from "@provenance/patent-sources";
 import type { PriorArtItem, SearchRequest, SearchResponse } from "@provenance/shared";
 
 export async function performSearch(input: SearchRequest): Promise<SearchResponse> {
@@ -20,9 +21,27 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
     const plan = await planSearchQueries(llm, input.invention);
     setAttributes({ "search.planned_queries": plan.queries.join(" | ") });
 
-    const resultsPerQuery = await Promise.all(
+    const settled = await Promise.allSettled(
       plan.queries.flatMap((q) => patentSourceClients.map((client) => client.search(q, 5))),
     );
+
+    const resultsPerQuery: NormalizedPatent[][] = [];
+    const failedSources: string[] = [];
+
+    settled.forEach((result, i) => {
+      if (result.status === "fulfilled") {
+        resultsPerQuery.push(result.value);
+      } else {
+        const client = patentSourceClients[i % patentSourceClients.length];
+        failedSources.push(client!.name);
+        console.error(`[search] source "${client!.name}" failed:`, result.reason);
+      }
+    });
+
+    setAttributes({
+      "search.failed_sources": failedSources.join(",") || "none",
+      "search.source_failure_count": failedSources.length,
+    });
 
     const seen = new Set<string>();
     const candidates: {
@@ -83,6 +102,10 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
       noveltyAssessment: report.noveltyAssessment,
       priorArt,
       confidence: report.confidence,
+      ...(failedSources.length > 0 && {
+        degraded: true,
+        unavailableSources: [...new Set(failedSources)],
+      }),
     };
   });
 }

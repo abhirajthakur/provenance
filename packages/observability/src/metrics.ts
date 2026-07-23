@@ -25,3 +25,7 @@ export const sourceLatencyHistogram = meter.createHistogram("source_api_latency_
 export const cacheHitCounter = meter.createCounter("patent_source_cache_hit_total", {
   description: "Cache hits vs misses per patent source query",
 });
+
+export const sourceFailureCounter = meter.createCounter("patent_source_failure_total", {
+  description: "Count of patent source search failures, labeled by source",
+});
