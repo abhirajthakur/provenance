@@ -1,35 +1,47 @@
-import { metrics } from "@opentelemetry/api";
+// packages/observability/src/metrics.ts
+import { metrics, type Attributes } from "@opentelemetry/api";
 
-const meter = metrics.getMeter("provenance");
+function lazyCounter(name: string, options: { description: string }) {
+  let counter: ReturnType<ReturnType<typeof metrics.getMeter>["createCounter"]> | null = null;
 
-export const citationVerificationCounter = meter.createCounter("citation_verification_total", {
+  return {
+    add(value: number, attributes?: Attributes) {
+      if (!counter) {
+        // deferred until first real use — guaranteed to run after startObservability()
+        // has already registered the real MeterProvider, since that only happens
+        // once the server actually starts handling requests
+        const meter = metrics.getMeter("provenance");
+        counter = meter.createCounter(name, options);
+      }
+      counter.add(value, attributes);
+    },
+  };
+}
+
+export const citationVerificationCounter = lazyCounter("citation_verification_total", {
   description: "Count of citation checks, labeled by result (verified/unverified)",
 });
 
-export const searchRefinementCounter = meter.createCounter("search_refinement_total", {
+export const searchRefinementCounter = lazyCounter("search_refinement_total", {
   description: "Count of times the agent decided initial search results were insufficient",
 });
 
-export const sourceResultCountHistogram = meter.createHistogram("source_result_count", {
+export const sourceResultCountHistogram = lazyCounter("source_result_count", {
   description: "Number of results returned per patent source query",
 });
 
-export const llmFallbackCounter = meter.createCounter("llm_fallback_trigger_total", {
+export const llmFallbackCounter = lazyCounter("llm_fallback_trigger_total", {
   description: "Count of times a fallback LLM provider was used after the primary failed",
 });
 
-export const sourceLatencyHistogram = meter.createHistogram("source_api_latency_seconds", {
+export const sourceLatencyHistogram = lazyCounter("source_api_latency_seconds", {
   description: "Latency of external patent source API calls",
 });
 
-export const cacheLookupCounter = meter.createCounter("patent_source_cache_lookup_total", {
+export const cacheLookupCounter = lazyCounter("patent_source_cache_lookup_total", {
   description: "Cache lookups per patent source query, labeled by hit/miss",
 });
 
-export const sourceFailureCounter = meter.createCounter("patent_source_failure_total", {
-  description: "Count of patent source search failures, labeled by source",
-});
-
-export const hallucinatedCitationCounter = meter.createCounter("hallucinated_citation_total", {
+export const hallucinatedCitationCounter = lazyCounter("hallucinated_citation_total", {
   description: "Count of LLM-referenced patent IDs that did not exist in actual search results",
 });
