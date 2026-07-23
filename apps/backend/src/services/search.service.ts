@@ -1,5 +1,6 @@
 import { planSearchQueries, synthesizeReport } from "@provenance/ai";
 import { withSpan } from "@provenance/observability";
+import { hallucinatedCitationCounter } from "@provenance/observability/metrics";
 import { verifyClaim } from "@provenance/verification";
 import { llm } from "../config/ai.js";
 import { patentSourceClients } from "../config/patent-sources.js";
@@ -7,7 +8,12 @@ import { createSession, savePriorArtResults } from "../repositories/session.repo
 import { internalServerError } from "../utils/api-error.js";
 
 import type { NormalizedPatent } from "@provenance/patent-sources";
-import type { PriorArtItem, SearchRequest, SearchResponse } from "@provenance/shared";
+import type {
+  ConsideredCandidate,
+  PriorArtItem,
+  SearchRequest,
+  SearchResponse,
+} from "@provenance/shared";
 
 export async function performSearch(input: SearchRequest): Promise<SearchResponse> {
   return withSpan("search.perform", async (setAttributes) => {
@@ -34,7 +40,9 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
       } else {
         const client = patentSourceClients[i % patentSourceClients.length];
         failedSources.push(client!.name);
-        console.error(`[search] source "${client!.name}" failed:`, result.reason);
+        console.error(
+          `[search] source "${client!.name}" failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+        );
       }
     });
 
@@ -61,20 +69,53 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
 
     const report = await synthesizeReport(llm, { invention: input.invention, candidates });
 
-    const relevantItems = report.items.filter((item) => item.relevant);
+    type Item = (typeof report.items)[number];
+    const { relevantItems, notRelevantItems } = report.items.reduce<{
+      relevantItems: Item[];
+      notRelevantItems: Item[];
+    }>(
+      (acc, item) => {
+        if (item.relevant) {
+          acc.relevantItems.push(item);
+        } else {
+          acc.notRelevantItems.push(item);
+        }
+        return acc;
+      },
+      {
+        relevantItems: [],
+        notRelevantItems: [],
+      },
+    );
 
-    const priorArt: PriorArtItem[] = await Promise.all(
+    const consideredCandidates: ConsideredCandidate[] = notRelevantItems
+      .map((item) => {
+        const candidate = candidates.find((c) => c.patentId === item.patentId);
+        if (!candidate) {
+          console.warn(
+            `[search] LLM referenced a patent ID not in search results: ${item.patentId} — discarding as hallucinated`,
+          );
+          hallucinatedCitationCounter.add(1, { stage: "synthesis" });
+          return null;
+        }
+        return {
+          patentId: candidate.patentId,
+          title: candidate.title,
+          source: candidate.source,
+          whyNotRelevant: item.similarity,
+        };
+      })
+      .filter((x): x is ConsideredCandidate => x !== null);
+
+    const priorArtResults = await Promise.all(
       relevantItems.map(async (item) => {
         const candidate = candidates.find((c) => c.patentId === item.patentId);
         if (!candidate) {
-          // LLM hallucinated a patent ID that wasn't in the candidate list — treat as unverified
-          return {
-            patentId: item.patentId,
-            title: "(unknown — LLM referenced an ID not in search results)",
-            source: "google_patents" as const,
-            similarity: item.similarity,
-            citationVerified: false,
-          };
+          console.warn(
+            `[search] LLM referenced a patent ID not in search results: ${item.patentId} — discarding as hallucinated`,
+          );
+          hallucinatedCitationCounter.add(1, { stage: "synthesis" });
+          return null; // dropped, not shown to the user as if it were real
         }
 
         const verdict = await verifyClaim(llm, {
@@ -94,6 +135,8 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
       }),
     );
 
+    const priorArt: PriorArtItem[] = priorArtResults.filter((x): x is PriorArtItem => x !== null);
+
     setAttributes({ "search.prior_art_count": priorArt.length });
     await savePriorArtResults(session.id, priorArt);
 
@@ -101,6 +144,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
       sessionId: session.id,
       noveltyAssessment: report.noveltyAssessment,
       priorArt,
+      consideredCandidates,
       confidence: report.confidence,
       ...(failedSources.length > 0 && {
         degraded: true,

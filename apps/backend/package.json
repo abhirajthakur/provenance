@@ -7,16 +7,17 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
     "@provenance/ai": "workspace:*",
-    "@provenance/verification": "workspace:*",
     "@provenance/observability": "workspace:*",
     "@provenance/patent-sources": "workspace:*",
     "@provenance/shared": "workspace:*",
+    "@provenance/verification": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

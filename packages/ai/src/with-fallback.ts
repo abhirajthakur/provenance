@@ -1,4 +1,5 @@
-import { llmFallbackCounter, withSpan } from "@provenance/observability";
+import { withSpan } from "@provenance/observability";
+import { llmFallbackCounter } from "@provenance/observability/metrics";
 import { generateText, Output } from "ai";
 
 import type { LanguageModel } from "ai";

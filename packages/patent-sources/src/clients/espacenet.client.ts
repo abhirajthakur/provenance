@@ -1,5 +1,8 @@
-import { cacheHitCounter, withSpan } from "@provenance/observability";
+import { withSpan } from "@provenance/observability";
+import { cacheLookupCounter } from "@provenance/observability/metrics";
+
 import type { NormalizedPatent, PatentSourceClient, QueryCache } from "../types.js";
+
 
 export type EspacenetConfig = {
   consumerKey: string;
@@ -113,25 +116,24 @@ export function createEspacenetClient(
         const cached = await cache.get("espacenet", normalizedQuery);
         if (cached) {
           setAttributes({ "search.cache_hit": true, "search.result_count": cached.length });
-          cacheHitCounter.add(1, { source: "espacenet", hit: "true" });
+          cacheLookupCounter.add(1, { source: "espacenet", hit: "true" });
           return cached;
         }
-        cacheHitCounter.add(1, { source: "espacenet", hit: "false" });
+        cacheLookupCounter.add(1, { source: "espacenet", hit: "false" });
 
         const token = await getAccessToken();
-        const cql = `txt="${normalizedQuery.replace(/"/g, "")}"`;
+
+        // OR individual keywords together instead of one exact phrase —
+        // same fix as BigQuery's LIKE-phrase problem, applied to CQL syntax
+        const keywords = normalizedQuery.split(/\s+/).filter((w) => w.length > 2);
+        const cql = keywords.map((kw) => `txt="${kw}"`).join(" OR ");
 
         const res = await fetch(`${SEARCH_URL}?q=${encodeURIComponent(cql)}&Range=1-${limit}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
         });
 
         if (res.status === 404) {
-          // EPO returns 404 for "no matches" — a valid, expected outcome, not an error
           setAttributes({ "search.result_count": 0 });
-          await cache.set("espacenet", normalizedQuery, []);
           return [];
         }
 

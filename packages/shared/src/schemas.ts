@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// What the user sends when they describe their invention
 export const searchRequestSchema = z.object({
   invention: z.string().min(10, "Please describe your invention in more detail"),
   field: z.string().optional(), // optional keyword hint, e.g. "battery tech"
@@ -17,13 +16,21 @@ export const priorArtItemSchema = z.object({
 });
 export type PriorArtItem = z.infer<typeof priorArtItemSchema>;
 
-// The full report returned after a search
+export const consideredCandidateSchema = z.object({
+  patentId: z.string(),
+  title: z.string(),
+  source: z.enum(["google_patents", "espacenet", "patentsview"]),
+  whyNotRelevant: z.string(),
+});
+export type ConsideredCandidate = z.infer<typeof consideredCandidateSchema>;
+
 export const searchResponseSchema = z.object({
   sessionId: z.string(),
   noveltyAssessment: z.string(),
   priorArt: z.array(priorArtItemSchema),
+  consideredCandidates: z.array(consideredCandidateSchema).optional(),
   confidence: z.enum(["low", "medium", "high"]),
-  degraded: z.boolean().optional(), // true if one or more sources failed
+  degraded: z.boolean().optional(),
   unavailableSources: z.array(z.string()).optional(),
 });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

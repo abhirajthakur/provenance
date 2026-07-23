@@ -1,5 +1,6 @@
 import { BigQuery } from "@google-cloud/bigquery";
-import { cacheHitCounter, withSpan } from "@provenance/observability";
+import { withSpan } from "@provenance/observability";
+import { cacheLookupCounter } from "@provenance/observability/metrics";
 
 import type { NormalizedPatent, PatentSourceClient, QueryCache } from "../types.js";
 
@@ -31,11 +32,11 @@ export function createBigQueryPatentsClient(
         const cached = await cache.get("google_patents", normalizedQuery);
         if (cached) {
           setAttributes({ "search.cache_hit": true, "search.result_count": cached.length });
-          cacheHitCounter.add(1, { source: "google_patents", hit: "true" });
+          cacheLookupCounter.add(1, { source: "google_patents", hit: "true" });
           return cached;
         }
 
-        cacheHitCounter.add(1, { source: "google_patents", hit: "false" });
+        cacheLookupCounter.add(1, { source: "google_patents", hit: "false" });
         setAttributes({ "search.cache_hit": false });
 
         const keywords = normalizedQuery.split(/\s+/).filter((w) => w.length > 2);

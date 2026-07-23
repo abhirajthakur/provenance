@@ -1,4 +1,5 @@
-import { citationVerificationCounter, withSpan } from "@provenance/observability";
+import { withSpan } from "@provenance/observability";
+import { citationVerificationCounter } from "@provenance/observability/metrics";
 import { z } from "zod";
 
 import type { LLMClient } from "@provenance/ai";
@@ -19,9 +20,12 @@ export async function verifyClaim(
     const verdict = await llm.generate({
       spanName: "verification.check_claim.llm_call",
       schema: verdictSchema,
-      prompt: `You are a strict fact-checker...
+      prompt: `You are a strict fact-checker. Below is a CLAIM someone made about a patent, and the patent's actual ABSTRACT text. Determine if the abstract genuinely supports the claim — be strict. If the claim states something the abstract doesn't actually say or contradicts, mark it unverified.
+
 CLAIM: "${params.claim}"
+
 ACTUAL ABSTRACT: "${params.sourceText}"
+
 Does the abstract genuinely support this claim?`,
     });
 

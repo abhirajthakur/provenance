@@ -1,14 +1,25 @@
 import { z } from "zod";
 import type { LLMClient } from "./create-llm.js";
 
+
 const synthesizedReportSchema = z.object({
-  noveltyAssessment: z.string(),
+  noveltyAssessment: z
+    .string()
+    .describe("2-4 sentence plain-English overview of how novel the invention appears"),
   confidence: z.enum(["low", "medium", "high"]),
   items: z.array(
     z.object({
-      patentId: z.string(),
-      similarity: z.string(),
-      relevant: z.boolean(),
+      patentId: z.string().describe("Must exactly match one of the provided patent IDs"),
+      similarity: z
+        .string()
+        .describe(
+          "1-2 sentence explanation of how this specific patent relates to the invention, citing what the abstract actually says",
+        ),
+      relevant: z
+        .boolean()
+        .describe(
+          "Whether this patent is genuinely relevant, or just a keyword-match false positive",
+        ),
     }),
   ),
 });
@@ -28,9 +39,15 @@ export async function synthesizeReport(
   return llm.generate({
     spanName: "ai.synthesize_report",
     schema: synthesizedReportSchema,
-    prompt: `You are assessing patent novelty...
+    prompt: `You are assessing patent novelty. An inventor described their invention, and a search found candidate prior art patents. Your job: for EACH candidate, explain specifically how it relates (or doesn't) to the invention, based ONLY on what its abstract actually says — never invent details not present in the abstract.
+
+IMPORTANT: You must ONLY reference patent IDs exactly as they appear in the candidate list below. Do NOT invent, guess, or fabricate any patent ID under any circumstances. Mark candidates as not relevant if they only share incidental keywords but aren't actually similar inventions — do not force a match that isn't really there.
+
 Invention description: "${params.invention}"
+
 Candidate patents found:
-${candidatesText}...`,
+${candidatesText}
+
+Provide a novelty assessment and, for each candidate patent ID exactly as given, a similarity explanation grounded strictly in its abstract text, and whether it is genuinely relevant.`,
   });
 }

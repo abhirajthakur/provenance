@@ -22,10 +22,14 @@ export const sourceLatencyHistogram = meter.createHistogram("source_api_latency_
   description: "Latency of external patent source API calls",
 });
 
-export const cacheHitCounter = meter.createCounter("patent_source_cache_hit_total", {
-  description: "Cache hits vs misses per patent source query",
+export const cacheLookupCounter = meter.createCounter("patent_source_cache_lookup_total", {
+  description: "Cache lookups per patent source query, labeled by hit/miss",
 });
 
 export const sourceFailureCounter = meter.createCounter("patent_source_failure_total", {
   description: "Count of patent source search failures, labeled by source",
+});
+
+export const hallucinatedCitationCounter = meter.createCounter("hallucinated_citation_total", {
+  description: "Count of LLM-referenced patent IDs that did not exist in actual search results",
 });
