@@ -1,27 +1,23 @@
 import { planSearchQueries, synthesizeReport } from "@provenance/ai";
 import { withSpan } from "@provenance/observability";
 import { verifyClaim } from "@provenance/verification";
-import env from "../config/env.js";
+import { llm } from "../config/ai.js";
 import { patentSourceClients } from "../config/patent-sources.js";
 import { createSession, savePriorArtResults } from "../repositories/session.repository.js";
 import { internalServerError } from "../utils/api-error.js";
 
 import type { PriorArtItem, SearchRequest, SearchResponse } from "@provenance/shared";
 
-const llmKeys = {
-  geminiApiKey: env.GEMINI_API_KEY,
-  groqApiKey: env.GROQ_API_KEY,
-  openrouterApiKey: env.OPENROUTER_API_KEY,
-};
-
 export async function performSearch(input: SearchRequest): Promise<SearchResponse> {
   return withSpan("search.perform", async (setAttributes) => {
     setAttributes({ "search.invention_length": input.invention.length });
 
     const session = await createSession(input.invention, input.field);
-    if (!session) throw internalServerError("Failed to create session");
+    if (!session) {
+      throw internalServerError("Failed to create session");
+    }
 
-    const plan = await planSearchQueries({ ...llmKeys, invention: input.invention });
+    const plan = await planSearchQueries(llm, input.invention);
     setAttributes({ "search.planned_queries": plan.queries.join(" | ") });
 
     const resultsPerQuery = await Promise.all(
@@ -44,7 +40,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
     }
     setAttributes({ "search.candidate_count": candidates.length });
 
-    const report = await synthesizeReport({ ...llmKeys, invention: input.invention, candidates });
+    const report = await synthesizeReport(llm, { invention: input.invention, candidates });
 
     const relevantItems = report.items.filter((item) => item.relevant);
 
@@ -62,8 +58,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
           };
         }
 
-        const verdict = await verifyClaim({
-          ...llmKeys,
+        const verdict = await verifyClaim(llm, {
           claim: item.similarity,
           sourceText: candidate.abstract,
           patentId: candidate.patentId,

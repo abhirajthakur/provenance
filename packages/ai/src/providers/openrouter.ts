@@ -1,5 +1,5 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
 
 export function openrouterModel(apiKey: string): LanguageModel {
   const openrouter = createOpenAI({

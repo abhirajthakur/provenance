@@ -1,5 +1,5 @@
 import { createGroq } from "@ai-sdk/groq";
-import { LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
 
 export function groqModel(apiKey: string): LanguageModel {
   const groq = createGroq({ apiKey });
