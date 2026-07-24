@@ -1,3 +1,4 @@
+import { extractKeywords } from "../keyword-utils.js";
 import { BigQuery } from "@google-cloud/bigquery";
 import { withSpan } from "@provenance/observability";
 import { cacheLookupCounter } from "@provenance/observability/metrics";
@@ -39,7 +40,7 @@ export function createBigQueryPatentsClient(
         cacheLookupCounter.add(1, { source: "google_patents", hit: "false" });
         setAttributes({ "search.cache_hit": false });
 
-        const keywords = normalizedQuery.split(/\s+/).filter((w) => w.length > 2);
+        const keywords = extractKeywords(normalizedQuery);
         const conditions = keywords
           .map(
             (_, i) =>

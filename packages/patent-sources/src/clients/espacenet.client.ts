@@ -1,8 +1,8 @@
 import { withSpan } from "@provenance/observability";
+import { extractKeywords } from "../keyword-utils.js";
 import { cacheLookupCounter } from "@provenance/observability/metrics";
 
 import type { NormalizedPatent, PatentSourceClient, QueryCache } from "../types.js";
-
 
 export type EspacenetConfig = {
   consumerKey: string;
@@ -125,7 +125,7 @@ export function createEspacenetClient(
 
         // OR individual keywords together instead of one exact phrase —
         // same fix as BigQuery's LIKE-phrase problem, applied to CQL syntax
-        const keywords = normalizedQuery.split(/\s+/).filter((w) => w.length > 2);
+        const keywords = extractKeywords(normalizedQuery);
         const cql = keywords.map((kw) => `txt="${kw}"`).join(" OR ");
 
         const res = await fetch(`${SEARCH_URL}?q=${encodeURIComponent(cql)}&Range=1-${limit}`, {
