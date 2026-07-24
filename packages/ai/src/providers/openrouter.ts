@@ -6,5 +6,5 @@ export function openrouterModel(apiKey: string): LanguageModel {
     apiKey,
     baseURL: "https://openrouter.ai/api/v1",
   });
-  return openrouter("deepseek/deepseek-r1:free");
+  return openrouter("poolside/laguna-m.1:free");
 }
