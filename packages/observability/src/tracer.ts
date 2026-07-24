@@ -14,6 +14,11 @@ export type ObservabilityConfig = {
 let sdk: NodeSDK | null = null;
 
 export function startObservability(config: ObservabilityConfig) {
+  if (sdk) {
+    console.warn("[observability] already started");
+    return;
+  }
+
   sdk = new NodeSDK({
     resource: resourceFromAttributes({
       [ATTR_SERVICE_NAME]: config.serviceName,
@@ -36,8 +41,15 @@ export function startObservability(config: ObservabilityConfig) {
   console.log(
     `[observability] started for "${config.serviceName}", exporting to ${config.otlpEndpoint}`,
   );
+}
 
-  process.on("SIGTERM", () => {
-    sdk?.shutdown().finally(() => process.exit(0));
-  });
+export async function stopObservability() {
+  if (!sdk) {
+    return;
+  }
+
+  await sdk.shutdown();
+  sdk = null;
+
+  console.log("[observability] stopped");
 }

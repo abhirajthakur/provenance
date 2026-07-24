@@ -1,4 +1,3 @@
-// packages/observability/src/metrics.ts
 import { metrics, type Attributes } from "@opentelemetry/api";
 
 function lazyCounter(name: string, options: { description: string }) {
@@ -38,8 +37,8 @@ export const sourceLatencyHistogram = lazyCounter("source_api_latency_seconds", 
   description: "Latency of external patent source API calls",
 });
 
-export const cacheLookupCounter = lazyCounter("patent_source_cache_lookup_total", {
-  description: "Cache lookups per patent source query, labeled by hit/miss",
+export const cacheHitCounter = lazyCounter("patent_source_cache_hit_total", {
+  description: "Count of patent source queries served from cache",
 });
 
 export const hallucinatedCitationCounter = lazyCounter("hallucinated_citation_total", {

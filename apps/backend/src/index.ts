@@ -1,13 +1,35 @@
-import { startObservability } from "@provenance/observability";
+import { startObservability, stopObservability } from "@provenance/observability";
+import app from "./app.js";
 import env from "./config/env.js";
 
-startObservability({
-  serviceName: "provenance-backend",
-  otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
+const server = app.listen(env.PORT, () => {
+  startObservability({
+    serviceName: "provenance-backend",
+    otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
+  });
+
+  console.log(`Server running on port ${env.PORT}`);
 });
 
-import app from "./app.js";
+async function shutdown() {
+  console.log("Shutting down...");
 
-app.listen(env.PORT, () => {
-  console.log(`Server is running on port ${env.PORT}`);
+  await stopObservability();
+
+  server.close(() => {
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+
+process.on("uncaughtException", (error) => {
+  console.error(error);
+  process.exit(1);
+});
+
+process.on("unhandledRejection", (error) => {
+  console.error(error);
+  process.exit(1);
 });

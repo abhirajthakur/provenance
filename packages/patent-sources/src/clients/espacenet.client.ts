@@ -1,6 +1,6 @@
 import { withSpan } from "@provenance/observability";
 import { extractKeywords } from "../keyword-utils.js";
-import { cacheLookupCounter } from "@provenance/observability/metrics";
+import { cacheHitCounter } from "@provenance/observability/metrics";
 
 import type { NormalizedPatent, PatentSourceClient, QueryCache } from "../types.js";
 
@@ -116,15 +116,13 @@ export function createEspacenetClient(
         const cached = await cache.get("espacenet", normalizedQuery);
         if (cached) {
           setAttributes({ "search.cache_hit": true, "search.result_count": cached.length });
-          cacheLookupCounter.add(1, { source: "espacenet", hit: "true" });
+          cacheHitCounter.add(1, { source: "espacenet" });
           return cached;
         }
-        cacheLookupCounter.add(1, { source: "espacenet", hit: "false" });
+        setAttributes({ "search.cache_hit": false });
 
         const token = await getAccessToken();
 
-        // OR individual keywords together instead of one exact phrase —
-        // same fix as BigQuery's LIKE-phrase problem, applied to CQL syntax
         const keywords = extractKeywords(normalizedQuery);
         const cql = keywords.map((kw) => `txt="${kw}"`).join(" OR ");
 
