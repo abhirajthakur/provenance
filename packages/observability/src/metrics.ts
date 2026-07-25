@@ -44,3 +44,11 @@ export const cacheHitCounter = lazyCounter("patent_source_cache_hit_total", {
 export const hallucinatedCitationCounter = lazyCounter("hallucinated_citation_total", {
   description: "Count of LLM-referenced patent IDs that did not exist in actual search results",
 });
+
+export const allProvidersFailedCounter = lazyCounter("llm_all_providers_failed_total", {
+  description: "Count of requests where every LLM provider in the fallback chain failed",
+});
+
+export const sourceFailureCounter = lazyCounter("patent_source_failure_total", {
+  description: "Count of patent source search failures, labeled by source",
+});

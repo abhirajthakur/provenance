@@ -1,4 +1,5 @@
 import { withSpan } from "@provenance/observability";
+import { allProvidersFailedCounter } from "@provenance/observability/metrics";
 import { llmFallbackCounter } from "@provenance/observability/metrics";
 import { generateText, Output } from "ai";
 
@@ -47,6 +48,8 @@ export async function generateWithFallback<T>(params: {
       "llm.all_providers_failed": true,
       "llm.attempt_errors": JSON.stringify(attempts),
     });
+
+    allProvidersFailedCounter.add(1);
 
     throw new Error(
       `All LLM providers failed:\n${attempts.map((a) => `- ${a.provider}: ${a.error}`).join("\n")}`,

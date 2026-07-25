@@ -1,6 +1,9 @@
 import { planSearchQueries, synthesizeReport } from "@provenance/ai";
 import { withSpan } from "@provenance/observability";
-import { hallucinatedCitationCounter } from "@provenance/observability/metrics";
+import {
+  hallucinatedCitationCounter,
+  sourceFailureCounter,
+} from "@provenance/observability/metrics";
 import { verifyClaim } from "@provenance/verification";
 import { llm } from "../config/ai.js";
 import { patentSourceClients } from "../config/patent-sources.js";
@@ -40,6 +43,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
       } else {
         const client = patentSourceClients[i % patentSourceClients.length];
         failedSources.push(client!.name);
+        sourceFailureCounter.add(1, { source: client!.name });
         console.error(
           `[search] source "${client!.name}" failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
         );
