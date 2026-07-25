@@ -53,17 +53,20 @@ export function createBigQueryPatentsClient(
 
         const sql = `
           SELECT
-            publication_number,
-            title_localized[SAFE_OFFSET(0)].text AS title,
-            abstract_localized[SAFE_OFFSET(0)].text AS abstract,
-            publication_date,
-            country_code
-          FROM \`patents-public-data.patents.publications\`
-          WHERE title_localized[SAFE_OFFSET(0)].text IS NOT NULL
-            AND publication_date > 20050101
+            p.publication_number,
+            p.title_localized[SAFE_OFFSET(0)].text AS title,
+            p.abstract_localized[SAFE_OFFSET(0)].text AS abstract,
+            p.publication_date,
+            p.country_code,
+            r.url AS patent_url
+          FROM \`patents-public-data.patents.publications\` p
+          LEFT JOIN \`patents-public-data.google_patents_research.publications\` r
+            ON p.publication_number = r.publication_number
+          WHERE p.title_localized[SAFE_OFFSET(0)].text IS NOT NULL
+            AND p.publication_date > 20050101
             AND (${conditions})
           LIMIT @limit
-        `;
+      `;
 
         const [rows] = await bigquery.query({
           query: sql,
@@ -76,7 +79,9 @@ export function createBigQueryPatentsClient(
           abstract: row.abstract ?? "",
           source: "google_patents",
           publicationDate: row.publication_date ? String(row.publication_date) : null,
-          url: `https://patents.google.com/patent/${row.publication_number}`,
+          url:
+            row.patent_url ??
+            `https://patents.google.com/?q=${encodeURIComponent(row.publication_number)}`,
         }));
 
         setAttributes({ "search.result_count": results.length });

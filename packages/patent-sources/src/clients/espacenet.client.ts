@@ -59,13 +59,14 @@ function parseResults(data: any): NormalizedPatent[] {
     const abstractNode = pickByLang(doc?.abstract);
     const abstractText = getText(abstractNode?.p) || "";
 
+    const cleanId = patentId.replace(/-/g, "");
     return {
       patentId,
       title,
       abstract: abstractText,
       source: "espacenet",
       publicationDate: getPublicationDate(bib),
-      url: `https://worldwide.espacenet.com/patent/search/family/${doc?.["@family-id"]}/publication/${patentId}`,
+      url: `https://worldwide.espacenet.com/patent/search/family/${doc?.["@family-id"]}/publication/${cleanId}?q=pn%3D${cleanId}`,
     };
   });
 }
