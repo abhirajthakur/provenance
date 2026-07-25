@@ -40,6 +40,20 @@ A full dashboard and four alert rules (citation verification spikes, all-provide
 **Read the full write-up:** [blog post link here] — covers the build, the SigNoz setup, and three real debugging stories from the week (including a Rate-vs-Increase metrics gotcha that cost an entire evening).
 
 ---
+ 
+## Screenshots
+
+<img width="1920" height="1864" alt="screencapture-localhost-8080-dashboard-019f97b1-c770-7405-b2b9-da4cbada341e-2026-07-25-23_00_47" src="https://github.com/user-attachments/assets/014e32e3-096c-4ca3-bb13-cf1a2be94ed9" />
+
+<br><br>
+
+<img width="1920" height="2524" alt="screencapture-webhook-site-2026-07-25-16_15_54" src="https://github.com/user-attachments/assets/db0ffe4d-5e2a-4051-90b7-dad4e2e5e2af" />
+
+<br><br>
+
+<img width="1920" height="3238" alt="screencapture-localhost-4173-2026-07-26-01_41_06" src="https://github.com/user-attachments/assets/362b1550-923f-4a10-b4a6-16775caf002d" />
+
+---
 
 ## Architecture
 
@@ -93,7 +107,7 @@ Response: verified/unverified prior art + honestly-labeled "considered but ruled
 | Backend | Node.js, Express 5, TypeScript |
 | Frontend | React + Vite |
 | Database | PostgreSQL (via [Neon](https://neon.tech)), Drizzle ORM |
-| LLM | Vercel AI SDK — Gemini 2.5 Flash, Groq (Llama 3.3 70B), OpenRouter, all free-tier |
+| LLM | Vercel AI SDK — Gemini 2.5 Flash, Groq (GPT OSS 120B), OpenRouter, all free-tier |
 | Patent data | Google Patents Public Data (BigQuery), EPO Open Patent Services |
 | Observability | Self-hosted [SigNoz](https://signoz.io) via [Foundry](https://github.com/SigNoz/foundry), OpenTelemetry |
 | Validation | Zod |
@@ -152,6 +166,5 @@ Honest notes, since this was a 1-week solo build:
 
 - **Free-tier API quotas are the main operational constraint.** BigQuery's free query-scan quota and Gemini's free daily request limit are both easy to exhaust during heavy testing. The app degrades gracefully (falls back to remaining LLM providers, marks unavailable patent sources as `degraded` in the response) rather than failing outright, but a fresh demo run may need fresh credentials.
 - **Google Patents-sourced patent IDs use Google's own maintained URL field** (`google_patents_research.publications.url`) rather than a manually constructed link, after an earlier version's manually-built URLs were silently broken by inconsistent ID padding.
-- **There's an unresolved Node process-exit quirk** on this specific setup where the server would occasionally consider its event loop empty despite an active listening socket. Worked around with an explicit keep-alive interval; root cause not yet identified.
 - **Keyword-based search matching** (AND across a capped set of the most specific terms per query) is a pragmatic middle ground between too-loose (matches anything) and too-strict (misses real matches with different wording), not a fully solved search-relevance problem.
 - **Groq's structured-output compliance is occasionally flaky** under `generateObject`; the fallback chain handles this, but it's the least reliable of the three LLM providers in practice.
