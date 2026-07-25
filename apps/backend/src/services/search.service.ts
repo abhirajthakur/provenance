@@ -57,6 +57,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
       title: string;
       abstract: string;
       source: PriorArtItem["source"];
+      url: string;
     }[] = [];
     for (const results of resultsPerQuery) {
       for (const r of results) {
@@ -103,6 +104,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
           title: candidate.title,
           source: candidate.source,
           whyNotRelevant: item.similarity,
+          url: candidate.url,
         };
       })
       .filter((x): x is ConsideredCandidate => x !== null);
@@ -131,6 +133,7 @@ export async function performSearch(input: SearchRequest): Promise<SearchRespons
           source: candidate.source,
           similarity: item.similarity,
           citationVerified: verdict.verified,
+          url: candidate.url,
         };
       }),
     );

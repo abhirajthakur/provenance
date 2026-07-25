@@ -9,8 +9,10 @@ export function ConsideredCandidates({ items }: { items: ConsideredCandidate[] }
       <ul>
         {items.map((item) => (
           <li key={item.patentId}>
-            <strong>{item.title}</strong> ({item.patentId})
-            <p>{item.whyNotRelevant}</p>
+            <strong>{item.title}</strong> ({item.patentId})<p>{item.whyNotRelevant}</p>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="patent-link">
+              View full patent →
+            </a>
           </li>
         ))}
       </ul>

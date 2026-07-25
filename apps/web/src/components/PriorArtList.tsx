@@ -18,6 +18,9 @@ export function PriorArtList({ items }: { items: PriorArtItem[] }) {
               {item.patentId} · {item.source}
             </span>
             <p className="prior-art-similarity">{item.similarity}</p>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="patent-link">
+              View full patent →
+            </a>
           </div>
         </li>
       ))}

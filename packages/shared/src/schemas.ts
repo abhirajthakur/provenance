@@ -13,6 +13,7 @@ export const priorArtItemSchema = z.object({
   source: z.enum(["google_patents", "espacenet", "patentsview"]),
   similarity: z.string(), // plain-English explanation, not a raw score
   citationVerified: z.boolean(),
+  url: z.string(),
 });
 export type PriorArtItem = z.infer<typeof priorArtItemSchema>;
 
@@ -21,6 +22,7 @@ export const consideredCandidateSchema = z.object({
   title: z.string(),
   source: z.enum(["google_patents", "espacenet", "patentsview"]),
   whyNotRelevant: z.string(),
+  url: z.string(),
 });
 export type ConsideredCandidate = z.infer<typeof consideredCandidateSchema>;
 

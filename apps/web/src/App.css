@@ -5,9 +5,9 @@
   --border: #2a3247;
   --ink: #e9e6dc;
   --ink-dim: #9aa1b4;
-  --gold: #c9a227;
+  --gold: #ffd700;
   --gold-dim: #8a7020;
-  --teal: #5b9c96;
+  --teal: #40e0d0;
   --amber: #d98e3f;
 
   --font-display: "Fraunces", Georgia, serif;
@@ -299,6 +299,18 @@ details li p {
   font-size: 0.85rem;
   color: var(--ink-dim);
   line-height: 1.5;
+}
+
+.patent-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--teal);
+  text-decoration: none;
+}
+
+.patent-link:hover {
+  text-decoration: underline;
 }
 
 @media (prefers-reduced-motion: reduce) {
