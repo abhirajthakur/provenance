@@ -152,11 +152,11 @@ pnpm db:push
 
 ```bash
 # from repo root
-pnpm --filter @provenance/backend dev
-pnpm --filter @provenance/web dev
+pnpm --filter backend dev
+pnpm --filter web dev
 ```
 
-Backend: `http://localhost:3000` (or whatever port you set). Frontend: Vite's default dev URL.
+Backend: `http://localhost:3000`. Frontend: Vite's default dev URL (`http://localhost:5173`).
 
 ---
 
