@@ -1,159 +1,157 @@
-# Turborepo starter
+# Provenance
 
-This Turborepo starter is maintained by the Turborepo core team.
+**Check if your invention is genuinely novel, with every claim verified against real patents.**
 
-## Using this example
+Provenance is an AI agent that searches real patent databases for prior art, then independently fact-checks its own citations before showing them to you. Built for the [SigNoz "Agents of SigNoz" hackathon](https://www.wemakedevs.org/hackathons/signoz), Track 01: AI & Agent Observability.
 
-Run the following command:
+> Built during a 1-week solo hackathon. See [Known Limitations](#known-limitations) for an honest list of what's rough around the edges.
 
-```sh
-npx create-turbo@latest
+---
+
+## The problem
+
+Before filing a patent, you need a real prior-art search. Skipping it, or trusting a quick Google search or a chatbot's confident-sounding "this looks novel," is how people end up with rejected applications months later. Professional patent searches cost hundreds to thousands of dollars, out of reach for most solo inventors, students, and early-stage founders.
+
+## What it does
+
+1. You describe your invention in plain English.
+2. An agent plans 2–4 targeted search queries and runs them against **Google Patents** (via BigQuery) and the **European Patent Office's Open Patent Services**, in parallel.
+3. An LLM synthesizes a novelty assessment from the results.
+4. **Every claim in that assessment gets independently re-checked** against the actual patent abstract it cites. If a claim doesn't hold up, or if the model cites a patent ID that doesn't even exist in the search results, it's flagged or dropped, not shown to you as if it were real.
+5. You get a report with verified/unverified stamps on each result, links to the real patents, and an honest list of candidates that were considered and ruled out.
+
+The verification step is the actual product. The search is just there to feed it something to check.
+
+## Why SigNoz
+
+Every step above (query planning, each patent-source search, synthesis, and citation verification) is a traced OpenTelemetry span, nested under one trace per request. On top of that, custom metrics track the things that actually matter for trusting an AI agent in production:
+
+| Metric | What it tracks |
+|---|---|
+| `citation_verification_total` | Verified vs. unverified claims, the hero metric |
+| `hallucinated_citation_total` | Times the model cited a patent ID that didn't exist in the results |
+| `llm_fallback_trigger_total` | How often the backup LLM providers had to step in |
+| `patent_source_cache_hit_total` | Cache hits, avoiding redundant external API calls |
+| `patent_source_failure_total` | Patent source (BigQuery/Espacenet) outages |
+| `llm_all_providers_failed_total` | Every LLM provider in the fallback chain failing at once |
+
+A full dashboard and four alert rules (citation verification spikes, all-providers-failed, source outages, high pipeline latency) are built on top of these. See [`signoz/dashboards/`](./signoz/dashboards) for the exported dashboard JSON.
+
+**Read the full write-up:** [blog post link here] — covers the build, the SigNoz setup, and three real debugging stories from the week (including a Rate-vs-Increase metrics gotcha that cost an entire evening).
+
+---
+
+## Architecture
+
+```
+provenance/
+├── apps/
+│   ├── backend/          Express API (MVC: routers → controllers → services → repositories)
+│   └── web/                React + Vite frontend
+├── packages/
+│   ├── shared/              Zod schemas shared between backend and frontend
+│   ├── ai/                   LLM providers, fallback logic, search planning, synthesis
+│   ├── verification/         Independent citation-verification logic (the safety net)
+│   ├── patent-sources/       BigQuery (Google Patents) and Espacenet API clients
+│   └── observability/        OpenTelemetry SDK setup, span helper, metric definitions
+├── signoz/
+│   ├── casting.yaml           Foundry deployment config (reproducible SigNoz setup)
+│   ├── casting.yaml.lock
+│   └── dashboards/           Exported dashboard JSON
 ```
 
-## What's inside?
+**Request flow for one search:**
 
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+```
+User invention description
+          │
+          ▼
+Plan search queries (LLM)               → span: ai.plan_search_queries
+          │
+          ▼
+Search Google Patents + Espacenet       → span: patent_sources.*_search (parallel)
+          │  (results cached in Postgres to avoid re-hitting rate-limited free-tier APIs)
+          ▼
+Synthesize novelty report (LLM)         → span: ai.synthesize_report
+          │
+          ▼
+Verify each cited claim independently   → span: verification.check_claim
+          │  (re-fetches the real patent text, checks the claim actually holds up)
+          ▼
+Response: verified/unverified prior art + honestly-labeled "considered but ruled out" list
 ```
 
-Without global `turbo`, use your package manager:
+**LLM resilience:** every generation call routes through a three-provider fallback chain (Gemini → Groq → OpenRouter), all free-tier. If one fails or hits a rate limit, the next one steps in automatically, and it's traced which provider actually answered.
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm dlx turbo build
-pnpm exec turbo build
+---
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Monorepo | Turborepo + pnpm workspaces |
+| Backend | Node.js, Express 5, TypeScript |
+| Frontend | React + Vite |
+| Database | PostgreSQL (via [Neon](https://neon.tech)), Drizzle ORM |
+| LLM | Vercel AI SDK — Gemini 2.5 Flash, Groq (Llama 3.3 70B), OpenRouter, all free-tier |
+| Patent data | Google Patents Public Data (BigQuery), EPO Open Patent Services |
+| Observability | Self-hosted [SigNoz](https://signoz.io) via [Foundry](https://github.com/SigNoz/foundry), OpenTelemetry |
+| Validation | Zod |
+
+---
+
+## Running it locally
+
+### Prerequisites
+
+- Node.js 22+, pnpm, Docker
+- A [Neon](https://neon.tech) (or any Postgres) database
+- Free API keys: [Google AI Studio](https://aistudio.google.com) (Gemini), [Groq Console](https://console.groq.com), [OpenRouter](https://openrouter.ai)
+- Free credentials: [Google Cloud](https://console.cloud.google.com) project with BigQuery enabled, [EPO OPS](https://developers.epo.org) consumer key/secret
+
+### 1. Set up SigNoz
+
+```bash
+curl -fsSL https://signoz.io/foundry.sh | bash
+cd signoz
+foundryctl cast -f casting.yaml
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+SigNoz UI: `http://localhost:8080`. OTLP endpoint: `http://localhost:4318`.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+### 2. Install and configure
 
-```sh
-turbo build --filter=docs
+```bash
+pnpm install
 ```
 
-Without global `turbo`:
+Copy `.env.example` → `.env` in both `apps/backend` and `apps/web`, and fill in your keys.
 
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+### 3. Set up the database
+
+```bash
+cd apps/backend
+pnpm db:push
 ```
 
-### Develop
+### 4. Run
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
+```bash
+# from repo root
+pnpm --filter @provenance/backend dev
+pnpm --filter @provenance/web dev
 ```
 
-Without global `turbo`, use your package manager:
+Backend: `http://localhost:3000` (or whatever port you set). Frontend: Vite's default dev URL.
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
+---
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Known limitations
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Honest notes, since this was a 1-week solo build:
 
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- **Free-tier API quotas are the main operational constraint.** BigQuery's free query-scan quota and Gemini's free daily request limit are both easy to exhaust during heavy testing. The app degrades gracefully (falls back to remaining LLM providers, marks unavailable patent sources as `degraded` in the response) rather than failing outright, but a fresh demo run may need fresh credentials.
+- **Google Patents-sourced patent IDs use Google's own maintained URL field** (`google_patents_research.publications.url`) rather than a manually constructed link, after an earlier version's manually-built URLs were silently broken by inconsistent ID padding.
+- **There's an unresolved Node process-exit quirk** on this specific setup where the server would occasionally consider its event loop empty despite an active listening socket. Worked around with an explicit keep-alive interval; root cause not yet identified.
+- **Keyword-based search matching** (AND across a capped set of the most specific terms per query) is a pragmatic middle ground between too-loose (matches anything) and too-strict (misses real matches with different wording), not a fully solved search-relevance problem.
+- **Groq's structured-output compliance is occasionally flaky** under `generateObject`; the fallback chain handles this, but it's the least reliable of the three LLM providers in practice.
