@@ -37,7 +37,7 @@ Every step above (query planning, each patent-source search, synthesis, and cita
 
 A full dashboard and four alert rules (citation verification spikes, all-providers-failed, source outages, high pipeline latency) are built on top of these. See [`signoz/dashboards/`](./signoz/dashboards) for the exported dashboard JSON.
 
-**Read the full write-up:** [blog post link here] — covers the build, the SigNoz setup, and three real debugging stories from the week (including a Rate-vs-Increase metrics gotcha that cost an entire evening).
+**Read the full write-up:** [Blog Post](https://medium.com/@abhirajthakur21/i-built-a-tool-that-fact-checks-ai-patent-searches-because-my-classmates-got-burned-by-not-doing-01ee3b8281e1) — covers the build, the SigNoz setup, and three real debugging stories from the week (including a Rate-vs-Increase metrics gotcha that cost an entire evening).
 
 ---
  
